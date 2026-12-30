@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark"><meta name="theme-color" content="#0b1012">
+<meta name="description" content="Explore 64 years of olive harvests on an interactive globe and compare Sentinel-2 images from eight landscapes."><title>Olive Atlas · Harvest explorer</title><link rel="icon" href="mark.svg" type="image/svg+xml">
+<link rel="preload" href="dm-sans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="newsreader.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="earth.jpg" as="image"><link rel="stylesheet" href="style.css">
+<script defer src="globe.js"></script><script defer src="app.js"></script><script defer src="sat.js"></script>
+</head><body>
+<header class="mast">
+<a href="#explore" class="brand" aria-label="Olive Atlas home"><img width="39" height="42" src="mark.svg" alt="">Olive Atlas</a>
+<nav id="tabs" aria-label="Dashboard"></nav>
+<div class="tools"><button id="info" class="icon" aria-label="How to read this atlas" title="How to read this atlas"></button><a class="btn library" href="sources.txt" target="_blank" rel="noopener" title="Data sources and licences" aria-label="Data sources and licences"></a></div>
+</header>
+<main id="main"><div class="loading">Opening the atlas…</div></main>
+<dialog id="dialog" aria-labelledby="modalName"></dialog>
+<div id="toast" role="status"></div>
+<noscript>This interactive atlas requires JavaScript. The source notices are available at <a href="sources.txt">Credits</a>.</noscript>
+</body></html>
