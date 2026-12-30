@@ -14,12 +14,14 @@ import zlib
 
 if __package__:
     from .ndvi import values
+    from .field import build_field
 else:
     from ndvi import values
+    from field import build_field
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data"
-ASSETS = ("index.html", "mark.svg", "style.css", "map-scale.js", "globe.js", "app.js", "sat.js",
+ASSETS = ("harvest.html", "mark.svg", "style.css", "map-scale.js", "globe.js", "app.js", "sat.js",
           "earth.jpg", "dm-sans.woff2", "newsreader.woff2",
           "dm-sans-LICENSE.txt", "newsreader-LICENSE.txt")
 METRICS = ("fruit_t", "oil_t", "harvested_ha", "yield_kg_ha")
@@ -179,9 +181,10 @@ def build(out):
                                 annual=annual(), credit=FAO))
     for file in ASSETS:
         shutil.copyfile(ROOT/"app"/file, out/file)
+    build_field(out)
     shutil.copyfile(ROOT/"SOURCES.md", out/"sources.txt")
     (out/".nojekyll").touch()
-    print(f"Built {out.name} with {len(catalogue['scenes'])} verified observations.")
+    print(f"Built {out.name} with 8 field maps, 416 monthly scenes and {len(catalogue['scenes'])} harvest explorer observations.")
 
 
 if __name__ == "__main__":

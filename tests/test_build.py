@@ -74,9 +74,9 @@ class TestSite(unittest.TestCase):
             def handle_starttag(self, tag, attrs):
                 links.extend(v for k, v in attrs if k in ("href", "src") and v)
 
-        Collector().feed((ROOT / "app/index.html").read_text())
+        Collector().feed((ROOT / "app/harvest.html").read_text())
         self.assertIn("app.js", links)
         for href in links:
-            if not href.startswith("#") and href != "sources.txt":
+            if not href.startswith("#") and href not in ("sources.txt", "./#atlas"):
                 self.assertIn(href, ASSETS)
                 self.assertTrue((ROOT / "app" / href).is_file())

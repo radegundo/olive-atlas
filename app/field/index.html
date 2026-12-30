@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; media-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="color-scheme" content="light">
+<title>Olive Atlas · Field map</title>
+<meta name="description" content="Compare Spanish olive landscapes across seasons, rotate a harvest globe and explore historical olive oil prices.">
+<script src="field/links.js"></script>
+<link rel="icon" href="field/branch.svg">
+<link rel="preload" href="field/sans-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="newsreader.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="field/site.css"></head>
+<body>
+<a class="skip" href="#work">Skip to content</a>
+<header id="mast">
+ <a class="brand" href="#atlas"><img width="36" height="39" alt="" src="field/branch.svg">Olive Atlas</a>
+ <nav id="nav" aria-label="Main"></nav>
+ <div class="topTools"><a class="sources" href="#evidence">Sources</a><button class="icon" id="help" type="button" aria-label="How to use Olive Atlas" title="How to use Olive Atlas"></button></div>
+</header>
+<main id="work" tabindex="-1"><div class="loading" role="status">Opening the atlas…</div></main>
+<dialog id="guide" aria-labelledby="modalHeading"></dialog><div class="toast" id="toast" role="status"></div>
+<noscript>Enable JavaScript to explore the map. <a href="sources.txt">Read the sources and methods.</a></noscript>
+<script type="application/json" id="contextData">@@LANDSCAPES@@</script>
+<script src="map-scale.js"></script>
+<script src="field/site.js"></script>
+<script src="field/globe.js"></script>
+</body></html>
