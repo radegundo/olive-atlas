@@ -1,4 +1,5 @@
 """Regression checks for the field notes, source coverage and portable site."""
+import gzip
 import json
 from html.parser import HTMLParser
 import unittest
@@ -40,6 +41,21 @@ class TestAnnual(unittest.TestCase):
 
 
 class TestSite(unittest.TestCase):
+    def test_map_geometry_matches_every_reporting_location(self):
+        geo = json.loads(gzip.decompress((DATA / "countries.json.gz").read_bytes()))
+        cols, rows = annual()
+        self.assertEqual(set(geo), {row[cols.index("iso3")] for row in rows} - {"WLD"})
+        for key, shape in geo.items():
+            self.assertTrue(shape["rings"], key)
+            for ring in shape["rings"]:
+                self.assertGreaterEqual(len(ring), 3, key)
+                # The pointer index expects antimeridian crossings to be split.
+                longitudes = [point[0] for point in ring]
+                self.assertLess(max(longitudes) - min(longitudes), 180, key)
+        # Dependencies sharing the same ISO code must not replace the mainland.
+        self.assertEqual(geo["AUS"]["name"], "Australia")
+        self.assertTrue(any(len(ring) > 500 for ring in geo["AUS"]["rings"]))
+
     def test_scene_calendar(self):
         data = json.loads((DATA / "catalogue.json").read_bytes())
         scenes = data["scenes"]

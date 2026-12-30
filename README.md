@@ -2,9 +2,18 @@
 
 **Can you see a harvest from space?** Turn the globe to Spain, trace its 2024 harvest rebound, then slide between two June satellite images of the same square kilometre near Jaén.
 
-[Watch the 14-second tour](docs/walkthrough.webm) · [See the mobile view](docs/aydin.png) · [Data and image credits](SOURCES.md)
+[**Open the live atlas**](https://radegundo.github.io/olive-atlas/) · [Watch the 18-second tour](docs/walkthrough.webm) · [See the mobile view](docs/aydin.png) · [Data and image credits](SOURCES.md)
 
-![The olive harvest explorer showing Spain and the interactive globe](docs/globe.png)
+![Olive harvest heat map for 2024, with figures for Spain and its Mediterranean neighbours](docs/globe.png)
+
+## Read the globe at a glance
+
+Choose **Fruit**, **Area**, **Yield** or **Oil**, then drag the year slider or press play. The **Heat map** uses [fixed colour bands](app/map-scale.js) for each measure across years. Grey indicates a reported zero. Places without a figure retain the satellite image. Each colour represents a whole country's or territory's figure. The map cannot locate individual groves.
+
+- Hover over a country or label to see its value, source status and recent history. On a touch screen, press and hold, then glide across the globe. Click or tap to select a country.
+- Switch to **Annual change** to see gains in green and losses in orange. Figures are differences in the original units. The first comparison is 1962 against 1961. A gap in either year leaves the comparison blank.
+- Open **All countries** to sort the full list by name, value or change, including locations on the far side of the globe. **Markers** and **Satellite sites** are also available in the layer menu.
+- With keyboard focus on the globe, press `[` or `]` to inspect visible readings, Enter to select one or Escape to dismiss the details. Arrow keys rotate, `+` and `-` zoom, and Home resets the view.
 
 ## Two scales of evidence
 
@@ -30,9 +39,15 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 
 Open [localhost:8000](http://127.0.0.1:8000/). The app fetches local files over HTTP. For a second build, choose a fresh directory with `python3 -m scripts.build --out build-2`. Existing nonempty output directories are protected.
 
+To run the additional map checks, use Node.js 18 or newer. No package install is needed.
+
+```sh
+node --test tests/*.test.js
+```
+
 ## How it works
 
-- **[Globe](app/globe.js)** projects a NASA Blue Marble texture onto a sphere with WebGL and a Canvas fallback. Natural Earth outlines support country selection. The base image stays fixed as you change the year.
+- **[Globe](app/globe.js)** projects a NASA Blue Marble texture onto a sphere with WebGL and a Canvas fallback. Natural Earth outlines provide the heat map and support country selection. The globe reuses projected outlines while you inspect readings or play through the years. The base image stays fixed as you change the year.
 - **[Harvests](scripts/build.py)** keeps FAO flags, distinguishes zeros from missing observations and requires all five preceding years for a baseline. Annual change is the change in area times mean implied yield plus the change in implied yield times mean area. The two parts add up to the change in fruit tonnage.
 - **[Vegetation](scripts/ndvi.py)** converts red and near-infrared samples to reflectance using each scene’s scale and offset. It retains scene classes 4 and 5, rejects invalid reflectance and computes `(NIR − red) / (NIR + red)` where the denominator is positive.
 - **[Comparison](app/sat.js)** uses the common valid footprint for pixel differences. The squares are landscape samples. They can contain several crops, bare ground and built features.

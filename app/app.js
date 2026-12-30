@@ -41,7 +41,7 @@ const slug=s=>String(s||'').replaceAll('_',' ').replace(/\bkg ha\b/gi,'kg/ha').r
 const opts=(a,value,label=x=>x)=>a.map(k=>'<option value="'+esc(k)+'" '+(k==value?'selected':'')+'>'+esc(label(k))+'</option>').join('');
 const metrics={fruit_t:['Olive fruit','t','fruit_flag','Fruit'],harvested_ha:['Harvested area','ha','area_flag','Area'],yield_kg_ha:['Fruit yield','kg/ha','yield_flag','Yield'],oil_t:['Olive oil','t','oil_flag','Oil']};
 const palette=['#d3f58a','#8dceff','#ffbf83','#daaeff'];
-const state={country:'ESP',metric:'fruit_t',year:2024,span:20,mode:'harvest',site:'ITA-PUG',compare:['ESP','TUR','ITA'],view:'explore',grid:false};
+const state={country:'ESP',metric:'fruit_t',year:2024,span:20,mode:'heat',site:'ITA-PUG',compare:['ESP','TUR','ITA'],view:'explore',grid:false};
 let data,rows,geo,byPlace,places,sites,globe,satIndex,playTimer=null,camera,epoch=0,toastTimer,ready=false;
 const cache=new Map();
 async function request(url){
@@ -70,7 +70,7 @@ function dl(name,cols,list){
  }).join(',')).join('\r\n');
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff',text],{type:'text/csv;charset=utf-8'}));a.download='olive-atlas-'+name+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
 }
-const help=()=>showDialog('Reading Olive Atlas','<p>Choose a country on the globe or use the search control. Drag to rotate, pinch or scroll to zoom, and use the year rail to replay recorded harvests. Keyboard users can move the globe with the arrow keys and zoom with + or −.</p><h3>Harvest data</h3><p>Annual fruit, harvested land and yield run from 1961 to 2024. The annual oil table ends in 2023. A dash means no value was published in this edition. Zero remains zero. Published world totals may differ from the sum of available country records.</p><p>'+esc(data.credit)+'</p><h3>Two scales of imagery</h3><p>The globe uses a fixed <a target="_blank" rel="noopener" href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography/">NASA Blue Marble</a> June 2004 composite with shaded terrain. Country markers use Natural Earth label locations, with generalized boundaries for orientation. Neither layer depicts orchard locations.</p><p>Satellite shows 1 km samples of mixed landscapes. Vegetation change can reflect crops, soil, water, shadows and observation timing. It cannot establish changes in olive yields.</p><p>Contains modified Copernicus Sentinel data 2017–2026. Sentinel-2 L2A via Element 84 Earth Search.</p><p><a href="sources.txt" target="_blank">Data and image credits</a></p><p><a href="dm-sans-LICENSE.txt" target="_blank">DM Sans</a> and <a href="newsreader-LICENSE.txt" target="_blank">Newsreader</a> under the Open Font License.</p>');
+const help=()=>showDialog('Reading Olive Atlas','<p>Hover over any mapped country or hold a finger on it to see exact figures. Select a country to keep its history in the side panel. All countries opens a sortable list. Drag to rotate, pinch or scroll to zoom, and play the years to watch the map change.</p><p>With the globe focused, use [ and ] to inspect locations, Enter to select and Escape to dismiss. The arrow keys rotate the globe. Use + or − to zoom.</p><h3>Map colours</h3><p>Heat map shows the national figure for the selected measure. The scale stays fixed through time. The labels under the colour bar mark where each band changes. Annual change uses the same units, with green for increases and orange for decreases. Slate marks zero. Unshaded land has no figure for that layer. The colour covers the whole country and does not locate olive groves.</p><h3>Harvest data</h3><p>Annual fruit, harvested land and yield run from 1961 to 2024. The annual oil table ends in 2023. A dash means no value was published in this edition. Zero remains zero. Published world totals may differ from the sum of available country records.</p><p>'+esc(data.credit)+'</p><h3>Two scales of imagery</h3><p>The globe uses a fixed <a target="_blank" rel="noopener" href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography/">NASA Blue Marble</a> June 2004 composite with shaded terrain. Country markers use Natural Earth label locations, with generalized boundaries for orientation. Neither layer depicts orchard locations.</p><p>Satellite shows 1 km samples of mixed landscapes. Vegetation change can reflect crops, soil, water, shadows and observation timing. It cannot establish changes in olive yields.</p><p>Contains modified Copernicus Sentinel data 2017–2026. Sentinel-2 L2A via Element 84 Earth Search.</p><p><a href="sources.txt" target="_blank">Data and image credits</a></p><p><a href="dm-sans-LICENSE.txt" target="_blank">DM Sans</a> and <a href="newsreader-LICENSE.txt" target="_blank">Newsreader</a> under the Open Font License.</p>');
 function facts(a){return '<dl class="facts">'+a.map(([k,v])=>'<div><dt>'+esc(k)+'</dt><dd>'+esc(v||'—')+'</dd></div>').join('')+'</dl>'}
 function annualSource(k=state.country,y=state.year,m=state.metric){
  const r=record(k,y),[label,unit,flag]=metrics[m],t=nameOf(k)+' · '+y;
@@ -221,7 +221,7 @@ function exportSeries(keys,start,end){
 }
 function selectPlace(k){
  stopPlay();state.country=k;const loc=siteFor(k);if(loc){state.site=loc.site_id;state.sceneYear=clip(state.year,2018,2026)}
- if(state.mode==='sites')state.mode='harvest';
+ if(state.mode==='sites')state.mode='heat';
  el('mapMode').value=state.mode;
  side();points();focusMap(k)
 }
@@ -230,32 +230,112 @@ function focusMap(k){
  if(k==='WLD'||!a)globe.move(10,34,1);
  else globe.move(a.lon,a.lat,Math.max(1,Math.min(globe.pos.zoom,3)));
 }
+// The same observations drive the map, hover cards and sortable table.
+function signedMeasure(n, signed=false, abbreviated=false) {
+ if(!Number.isFinite(n))return '—';
+ const magnitude=Math.abs(n);
+ const digits=abbreviated&&magnitude>=1000
+   ? (magnitude>=1e6?fmt(magnitude/1e6,2)+'M':fmt(magnitude/1e3,magnitude<10000?2:1)+'k')
+   : fmt(magnitude,2);
+ return (n<0?'−':signed&&n>0?'+':'')+digits;
+}
+function countryValues(){
+ const {metric,year,mode}=state,change=mode==='delta';
+ const scale=MapScale.scale(metric,change);
+ return places.filter(k=>k!=='WLD'&&geo[k]).map(id=>{
+  const amount=value(id,year),previous=value(id,year-1);
+  const difference=MapScale.difference(amount,previous);
+  const mapped=change?difference:amount;
+  const unit=' '+metrics[metric][1];
+  return {id,name:nameOf(id),lat:geo[id].lat,lon:geo[id].lon,
+   amount,previous,difference,mapped,color:scale.color(mapped),
+   value:valid(mapped)?signedMeasure(mapped,change)+unit:change?'No comparison':'No data',
+   short:valid(mapped)?signedMeasure(mapped,change,true)+unit:'No data'};
+ })
+}
+function drawLegend(){
+ const key=el('legend'),heat=state.mode==='heat'||state.mode==='delta';
+ key.className=heat?'heatKey':'';
+ $('.stage').classList.toggle('shaded',heat);
+ el('allCountries').hidden=siteMap();
+ if(!heat){
+  key.innerHTML=siteMap()?'<span>Fixed landscape samples</span><i class="mapGradient"></i><span>Greener</span>':'<span class="circleKey"><i></i><i></i><i></i></span>'+metrics[state.metric][0]+' · '+metrics[state.metric][1];
+  return;
+ }
+ const [label,unit]=metrics[state.metric],change=state.mode==='delta';
+ const {breaks,colors,zero}=MapScale.scale(state.metric,change);
+ const title=label+' · '+unit+(change?' vs '+(state.year-1):'');
+ const ticks=breaks.map(n=>signedMeasure(n,change,true));
+ key.innerHTML='<div class="keyHead"><strong>'+title+'</strong>'+
+  (change?'':'<em class="inspectHint" aria-hidden="true"></em>')+
+  '<span><i style="background:'+zero+'"></i>'+(change?'No change':'Zero')+'</span>'+
+  '<span><i class="noFigure"></i>No data</span></div>'+
+  '<div class="keyScale" role="img" aria-label="'+esc(title+'. Low to high. Colour boundaries at '+ticks.join(', ')+'.')+'">'+
+  colors.map((color,i)=>'<div style="background:'+color+'">'+(i<ticks.length?'<span>'+ticks[i]+'</span>':'')+'</div>').join('')+'</div>';
+}
+function showCountries(){
+ const [metric,unit]=metrics[state.metric],year=state.year;
+ const list=countryValues(),isChange=state.mode==='delta';
+ let sort=isChange?'difference':'amount',dir=-1;
+ const columns=[['name','Country'],['amount',String(year)],['difference','Change']];
+ const count=list.filter(t=>valid(t.amount)).length;
+ const units={t:'tonnes',ha:'hectares','kg/ha':'kilograms per hectare'};
+ const period=year===1961?'The series starts in 1961.':'Change is measured against '+(year-1)+'.';
+ showDialog(metric+' · '+year,
+  '<p class="tableNote">Figures in '+units[unit]+' for '+count+' of '+list.length+' countries and territories. '+period+' A dash means no data.</p>'+
+  '<div class="countryScroll"><table aria-label="'+esc(metric+' in '+unit+', '+year)+'"><thead><tr>'+
+  columns.map(([id,text])=>'<th scope="col"><button data-sort="'+id+'">'+text+'<span aria-hidden="true"></span></button></th>').join('')+
+  '</tr></thead><tbody></tbody></table></div>','countryTable');
+ const dialog=el('dialog'),scroller=dialog.querySelector('.countryScroll');
+ function paint(){
+  list.sort((a,b)=>{
+   if(sort==='name')return dir*a.name.localeCompare(b.name);
+   if(valid(a[sort])!==valid(b[sort]))return valid(a[sort])?-1:1;
+   return dir*(a[sort]-b[sort])||a.name.localeCompare(b.name);
+  });
+  for(const button of dialog.querySelectorAll('[data-sort]')){
+   const chosen=button.dataset.sort===sort;
+   button.parentElement.setAttribute('aria-sort',chosen?(dir>0?'ascending':'descending'):'none');
+   button.querySelector('span').textContent=chosen?(dir>0?'↑':'↓'):'';
+  }
+  dialog.querySelector('tbody').innerHTML=list.map(o=>
+   '<tr><td><button class="readCountry" data-read="'+o.id+'"><i style="--swatch:'+(o.color||'transparent')+'"></i>'+esc(o.name)+'</button></td>'+
+   '<td>'+signedMeasure(o.amount)+'</td><td class="'+(o.difference>0?'positive':o.difference<0?'negative':'muted')+'">'+signedMeasure(o.difference,true)+'</td></tr>').join('');
+  scroller.scrollTop=0;
+ }
+ scroller.onclick=e=>{
+  const button=e.target.closest('button');
+  if(!button)return;
+  if(button.dataset.read){dialog.close();selectPlace(button.dataset.read);return}
+  const key=button.dataset.sort;
+  dir=key===sort?-dir:key==='name'?1:-1;sort=key;paint();
+ };
+ paint();
+}
 function points(){
  if(!globe)return;
- const m=state.metric,y=state.year;
  let p=[],id=state.country;
  if(siteMap()){
- p=sites.map(s=>{
- const t=sceneFor(s.site_id,state.mapYear),n=+t.csv_fields.ndvi;
- const color=n<.14?'#e79252':n<.25?'#f7d570':n<.4?'#b4e979':n<.55?'#58db88':'#1cc99e';
- return {id:s.site_id,name:labelSite(s),lat:+s.lat,lon:+s.lon,size:clip(n+.25,.25,1),color,value:n.toFixed(3)+' NDVI'}
- });
- id=state.mapSite;
+  p=sites.map(s=>{
+   const t=sceneFor(s.site_id,state.mapYear),n=+t.csv_fields.ndvi;
+   const color=n<.14?'#e79252':n<.25?'#f7d570':n<.4?'#b4e979':n<.55?'#58db88':'#1cc99e';
+   return {id:s.site_id,name:labelSite(s),lat:+s.lat,lon:+s.lon,size:clip(n+.25,.25,1),color,value:n.toFixed(3)+' NDVI'}
+  });
+  id=state.mapSite;
  }else{
- const eligible=places.filter(k=>k!=='WLD'&&geo[k]);
- const vals=eligible.map(k=>[k,value(k,y),value(k,y-1)]).map(([k,v,old])=>[k,state.mode==='delta'?(valid(v)&&valid(old)?v-old:null):v]);
- const peak=Math.max(1,...vals.map(([,v])=>Math.abs(v||0)));
- p=vals.filter(([k,v])=>valid(v)||k===state.country).map(([k,v])=>{
- const s=geo[k];return {id:k,name:nameOf(k),lat:s.lat,lon:s.lon,size:Math.sqrt(Math.abs(v||0)/peak),
- color:state.mode==='delta'?(v<0?'#ffa876':'#bffa82'):'#fff9e9',value:valid(v)?(state.mode==='delta'&&v>0?'+':'')+fmt(v,2)+' '+metrics[m][1]:'No figure'}
- })
+  const values=countryValues();
+  const peak=Math.max(1,...values.map(t=>Math.abs(t.mapped||0)));
+  p=values.filter(t=>state.mode!=='harvest'||valid(t.mapped)||t.id===state.country).map(t=>({
+   ...t,size:Math.sqrt(Math.abs(t.mapped||0)/peak),
+   color:state.mode==='harvest'?'#fff9e9':t.color
+  }));
  }
+ drawLegend();
  globe.update(p,id,state.mode);
- el('legend').innerHTML=siteMap()?'<span>Fixed landscape samples</span><i class="mapGradient"></i><span>Greener</span>':state.mode==='delta'?'<i class="upDot"></i>Increase <i class="downDot"></i>Decrease · vs '+(y-1):'<span class="circleKey"><i></i><i></i><i></i></span>'+metrics[m][0]+' · '+metrics[m][1];
 }
 function timebar(){
  const start=mapFirst(),n=mapLast(),y=mapYear();
- const labels=siteMap()?seasons:[1961,1970,1980,1990,2000,2010,n];
+ const labels=siteMap()?seasons:[start,1970,1980,1990,2000,2010,n];
  const rail=el('timebar');
  rail.innerHTML='<button id="play" class="play" title="Play years" aria-label="Play years">'+icon('play',18)+'</button>'+
  '<div class="yearStepper">'+btn('prev','back','Previous year')+'<select id="year" aria-label="'+(siteMap()?'Image season':'Harvest year')+'">'+opts(Array.from({length:n-start+1},(_,i)=>n-i),y)+'</select>'+btn('next','next','Next year')+'</div>'+
@@ -285,20 +365,21 @@ function stopPlay(){
 }
 function selectYear(y,auto=false){
  if(!auto)stopPlay();
- if(siteMap())state.mapYear=clip(y,2018,2026);else state.year=clip(y,1961,maxYear());
+ if(siteMap())state.mapYear=clip(y,2018,2026);else state.year=clip(y,state.view==='explore'?mapFirst():1961,maxYear());
  if(state.view==='explore'){syncYear();side();points()}
  else if(state.view==='compare')compareView()
 }
 function explorer(){
+ if(state.mode==='delta'&&state.year<1962)state.mode='heat';
  el('main').innerHTML='<div class="explorer"><aside class="pane"><div id="metricBar">'+switcher()+'</div><div id="reading"></div><div id="sceneLink"></div></aside>'+
- '<section class="stage" aria-label="World map"><canvas class="stars"></canvas><canvas class="earth"></canvas><canvas class="overlay" tabindex="0" role="application" aria-label="Earth. Drag to rotate or use arrow keys. Use plus and minus to zoom. Select a country with the search button."></canvas>'+
- '<div class="mapLoad">Drawing Earth…</div><div class="mapTip" hidden></div>'+
- '<div class="layerBox">'+icon('layers',17)+'<select id="mapMode" aria-label="Map layer">'+opts(['harvest','delta','sites'],state.mode,k=>({harvest:'By value',delta:'Annual change',sites:'Satellite sites'}[k]))+'</select>'+icon('down',13)+'</div>'+
+ '<section class="stage" aria-label="World map"><canvas class="stars"></canvas><canvas class="earth"></canvas><canvas class="overlay" tabindex="0" role="application" aria-label="Globe. Drag or use arrows to rotate, plus and minus to zoom. Press [ or ] to inspect visible locations, Enter to select, Escape to dismiss. All countries lists exact values."></canvas>'+
+ '<div class="mapLoad">Drawing Earth…</div><div class="mapTip" role="status" aria-live="polite" aria-atomic="true" hidden></div>'+
+ '<div class="mapActions"><div class="layerBox">'+icon('layers',17)+'<select id="mapMode" aria-label="Map layer">'+opts(['heat','delta','harvest','sites'],state.mode,k=>({heat:'Heat map',delta:'Annual change',harvest:'Markers',sites:'Satellite sites'}[k]))+'</select>'+icon('down',13)+'</div><button id="allCountries" class="btn" aria-haspopup="dialog">'+icon('list',16)+'All countries</button></div>'+
  '<div class="coords"></div><div class="zoom">'+btn('fullscreen','expand','Expand map')+btn('zoomIn','plus','Zoom in')+btn('zoomOut','minus','Zoom out')+btn('reset','aim','Reset orientation')+btn('grid','grid','Toggle latitude and longitude')+'</div>'+
  '<div id="legend"></div><button class="mapCredit" id="earthCredit">NASA Blue Marble · Jun 2004</button></section>'+
  '<div class="timebar" id="timebar"></div></div>';
  globe=new Globe($('.stage'),geo,k=>state.mode==='sites'?openSite(k):selectPlace(k),camera);
- globe.tooltip=mapTooltip;el('mapMode').onchange=e=>setMapMode(e.target.value);
+ el('allCountries').onclick=showCountries;globe.tooltip=mapTooltip;el('mapMode').onchange=e=>setMapMode(e.target.value);
  el('earthCredit').onclick=help;
  el('grid').setAttribute('aria-pressed',String(state.grid));globe.grid=state.grid;
  el('grid').onclick=e=>{state.grid=!state.grid;globe.grid=state.grid;e.currentTarget.setAttribute('aria-pressed',String(state.grid));globe.draw()};
@@ -381,7 +462,7 @@ window.addEventListener('hashchange',route);
 window.addEventListener('resize',()=>{clearTimeout(chartResize);chartResize=setTimeout(()=>{drawTrend();drawCompare()},100)});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopPlay()});
 document.addEventListener('keydown',e=>{
- if(e.key==='Escape'&&!el('dialog').open&&$('.explorer.expanded'))el('fullscreen').click();
+ if(!e.defaultPrevented&&e.key==='Escape'&&!el('dialog').open&&$('.explorer.expanded'))el('fullscreen').click();
  if(e.key==='/'&&!el('dialog').open&&state.view==='explore'&&!/input|select/i.test(e.target.tagName)){e.preventDefault();el('search').click()}
 });
 document.addEventListener('click',e=>{
@@ -391,14 +472,14 @@ document.addEventListener('click',e=>{
  if(ds.span){state.span=+ds.span;if(state.view==='explore')side();else compareView()}
  if(ds.year)selectYear(+ds.year);
  if(ds.sat)openSite(ds.sat);
- if(ds.country){if(!byPlace.has(ds.country)){toast('No annual series for '+nameOf(ds.country));return}state.country=ds.country;const g=geo[ds.country];camera=g?{lon:g.lon,lat:g.lat,zoom:1}:null;state.mode='harvest';location.hash='explore'}
+ if(ds.country){if(!byPlace.has(ds.country)){toast('No annual series for '+nameOf(ds.country));return}state.country=ds.country;const g=geo[ds.country];camera=g?{lon:g.lon,lat:g.lat,zoom:1}:null;state.mode='heat';location.hash='explore'}
 });
 window.addEventListener('DOMContentLoaded',boot);
 
 /* The globe's site layer has its own nine seasons, independent of FAOSTAT years. */
 function siteMap(){return state.view==='explore'&&state.mode==='sites'&&!!satIndex}
 function mapYear(){return siteMap()?state.mapYear:state.year}
-function mapFirst(){return siteMap()?2018:1961}
+function mapFirst(){return siteMap()?2018:state.mode==='delta'?1962:1961}
 function mapLast(){return siteMap()?2026:maxYear()}
 function setMapMode(m){
  stopPlay();
@@ -409,7 +490,9 @@ function setMapMode(m){
  state.mapYear=clip(state.year,2018,2026);
  if(!primary){const s=sites.find(x=>x.site_id===state.mapSite);globe.move(+s.lon,+s.lat,1);toast('No fixed site here. Showing '+labelSite(s)+'.')}
  }
- state.mode=m;el('mapMode').value=m;side();points();timebar()
+ state.mode=m;el('mapMode').value=m;
+ if(m==='delta'&&state.year<1962){state.year=1962;toast('The first year with a prior harvest is 1962.')}
+ side();points();timebar()
 }
 function sitePanel(){
  const k=state.mapSite,y=state.mapYear,s=sites.find(x=>x.site_id===k),r=sceneFor(k,y),v=+r.csv_fields.ndvi;
@@ -425,7 +508,7 @@ function sitePanel(){
  const a=sites.find(v=>v.site_id===id);
  state.mapSite=id;side();points();globe.move(+a.lon,+a.lat,Math.max(1.25,globe.pos.zoom))
  },[],true);
- el('backStats').onclick=()=>{if(byPlace.has(s.iso3))state.country=s.iso3;setMapMode('harvest');focusMap(state.country)}
+ el('backStats').onclick=()=>{if(byPlace.has(s.iso3))state.country=s.iso3;setMapMode('heat');focusMap(state.country)}
 }
 function mapTooltip(point){
  if(siteMap()){
@@ -434,8 +517,24 @@ function mapTooltip(point){
  }
  const last=state.year,first=Math.max(1961,last-9),vals=Array.from({length:last-first+1},(_,i)=>value(point.id,first+i));
  const peak=Math.max(1,...vals.filter(valid));
- const bars=vals.map((x,i)=>'<i'+(!valid(x)?' class="gap"':'')+' style="height:'+Math.max(2,100*(x||0)/peak)+'%"></i>').join('');
- return '<div class="historyTop"><strong>'+esc(point.name)+'</strong><span>'+last+'</span></div><b>'+esc(point.value)+'</b><div class="tipBars">'+bars+'</div><div class="historyTop"><span>'+first+'</span><span>'+esc(metrics[state.metric][0])+' · '+esc(metrics[state.metric][1])+'</span></div>'
+ const bars=vals.map(x=>'<i'+(!valid(x)?' class="gap"':'')+' style="height:'+Math.max(2,100*(x||0)/peak)+'%"></i>').join('');
+ const [metric,unit,flag]=metrics[state.metric],r=record(point.id,last),change=state.mode==='delta';
+ const rank=r?.[state.metric+'_rank'],share=r?.[state.metric+'_share_pct'];
+ const status=data.flags[r?.[flag]];
+ const unitText=valid(point.amount)?signedMeasure(point.amount)+' '+unit:'No data';
+ const highlight=point.difference<0?'negative':point.difference>0?'positive':'muted';
+ const direction=valid(point.difference)?signedMeasure(point.difference,true)+' '+unit:'No comparison';
+ const context=change?unitText+' in '+last:last===1961?'First year in this series':
+  valid(point.difference)?direction+' vs '+(last-1):
+  valid(point.previous)?signedMeasure(point.previous)+' '+unit+' in '+(last-1):'No figure for '+(last-1);
+ const summary=[valid(rank)?'Rank #'+rank:'',valid(share)?fmt(share,2)+'% of world':''].filter(Boolean).join(' · ');
+ return '<div class="historyTop"><strong>'+esc(point.name)+'</strong><span>'+last+'</span></div>'+
+  '<div class="tipMeasure">'+metric+(change?' · change vs '+(last-1):'')+'</div>'+
+  '<b class="'+(change?highlight:'')+'">'+esc(point.value)+'</b>'+
+  '<div class="tipDetail '+(change?'':highlight)+'">'+esc(context)+'</div>'+
+  (summary?'<div class="tipDetail">'+esc(summary)+'</div>':'')+
+  (status&&status!=='Official figure'?'<div class="tipStatus">'+esc(status)+'</div>':'')+
+  (vals.some(valid)?'<div class="tipBars" aria-hidden="true">'+bars+'</div><div class="historyTop"><span>'+first+'</span><span>'+metric+' · '+unit+'</span><span>'+last+'</span></div>':'')
 }
 
 function annualContext(k,y,m,r){

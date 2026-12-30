@@ -19,7 +19,7 @@ else:
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data"
-ASSETS = ("index.html", "mark.svg", "style.css", "globe.js", "app.js", "sat.js",
+ASSETS = ("index.html", "mark.svg", "style.css", "map-scale.js", "globe.js", "app.js", "sat.js",
           "earth.jpg", "dm-sans.woff2", "newsreader.woff2",
           "dm-sans-LICENSE.txt", "newsreader-LICENSE.txt")
 METRICS = ("fruit_t", "oil_t", "harvested_ha", "yield_kg_ha")
